@@ -26,7 +26,8 @@ package. No server is needed. It is not pinned, so CI uses the latest release.
 | `coordinator.py` | Reads settings and sensors, and recalculates every minute |
 | `config_flow.py`, `sensor.py` | Forms and sensors |
 
-Text shown to users is in `translations/en.json` and `es.json`.
+Text shown to users is in `translations/en.json`, `es.json` and `es-419.json`. The last two must be
+identical: Home Assistant does not fall back from Latin American Spanish to Spanish.
 
 ## How to update prices
 

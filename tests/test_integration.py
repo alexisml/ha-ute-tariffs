@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -213,3 +214,24 @@ async def test_simple_has_no_next_change_without_a_known_price_change(
     await _setup(hass, contract_type="simple")
     assert _state(hass, "next_cost_change") == "unknown"
     assert _state(hass, "next_period") == "simple"
+
+
+@pytest.mark.parametrize("language", ["es", "es-419"])
+async def test_switching_to_spanish_renames_sensors_but_keeps_entity_ids(
+    hass: HomeAssistant, language: str
+) -> None:
+    """Sensors created in English keep their IDs when their names become Spanish."""
+    entry = await _setup(hass, generation_type="microgeneration")
+    hass.config.language = language
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+
+    state = hass.states.get(f"{PREFIX}export_price")
+    assert state is not None
+    assert state.name == "UTE Tarifas Precio de exportación"
+
+
+def test_both_spanish_translations_are_identical() -> None:
+    """Home Assistant does not fall back from es-419 to es, so both must exist."""
+    folder = Path(__file__).parent.parent / "custom_components" / DOMAIN / "translations"
+    assert (folder / "es-419.json").read_bytes() == (folder / "es.json").read_bytes()

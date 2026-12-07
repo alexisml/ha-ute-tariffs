@@ -1,0 +1,143 @@
+{
+  "title": "UTE Tarifas",
+  "config": {
+    "step": {
+      "user": {
+        "title": "UTE Tarifas",
+        "description": "Configurá el seguimiento de tarifas residenciales de UTE. Los precios y horarios se mantienen actualizados dentro de la integración.",
+        "data": {
+          "contract_type": "Tipo de contrato residencial",
+          "punta_schedule": "Ventana punta",
+          "use_national_holidays": "Aplicar feriados nacionales",
+          "monthly_kwh_entity": "Entidad de consumo mensual (opcional)",
+          "generation_type": "Tipo de generación",
+          "spot_price_entity": "Sensor de precio spot"
+        },
+        "data_description": {
+          "contract_type": "El plan residencial de UTE al que estás suscripto (Simple, Doble o Triple).",
+          "punta_schedule": "Ventana de tarifa punta para contratos Doble y Triple. Seleccioná el bloque de 4 horas que corresponde a tu plan UTE (por defecto: 18:00–22:00).",
+          "use_national_holidays": "Cuando está activado, los feriados nacionales usan el horario de fin de semana (sin punta) en lugar del horario de día hábil.",
+          "monthly_kwh_entity": "Sensor que reporta el consumo mensual en kWh (por ejemplo, un medidor de utilidad). Solo se usa en el contrato Simple, para elegir el tramo de consumo. Hasta que tenga un valor válido se usa el tramo más económico (0–100 kWh).",
+          "generation_type": "Tu contrato para inyectar energía a la red. Elegí Ninguno si no inyectás.",
+          "spot_price_entity": "Sensor con el precio spot horario, en UYU/kWh. Solo es necesario para la generación que se paga a precio spot."
+        }
+      }
+    },
+    "abort": {
+      "already_configured": "UTE Tarifas ya está configurado."
+    },
+    "error": {
+      "spot_price_entity_required": "Elegí un sensor de precio spot para este tipo de generación."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Opciones de UTE Tarifas",
+        "data": {
+          "contract_type": "Tipo de contrato residencial",
+          "punta_schedule": "Ventana punta",
+          "monthly_kwh_entity": "Entidad de consumo mensual (opcional)",
+          "use_national_holidays": "Aplicar feriados nacionales",
+          "generation_type": "Tipo de generación",
+          "spot_price_entity": "Sensor de precio spot"
+        },
+        "data_description": {
+          "contract_type": "El plan residencial de UTE al que estás suscripto (Simple, Doble o Triple).",
+          "punta_schedule": "Ventana de tarifa punta para contratos Doble y Triple (por defecto: 18:00–22:00).",
+          "monthly_kwh_entity": "Sensor que reporta el consumo mensual en kWh (por ejemplo, un medidor de utilidad). Solo se usa en el contrato Simple, para elegir el tramo de consumo. Hasta que tenga un valor válido se usa el tramo más económico (0–100 kWh).",
+          "use_national_holidays": "Cuando está activado, los feriados nacionales usan el horario de fin de semana (sin punta) en lugar del horario de día hábil.",
+          "generation_type": "Tu contrato para inyectar energía a la red. Elegí Ninguno si no inyectás.",
+          "spot_price_entity": "Sensor con el precio spot horario, en UYU/kWh. Solo es necesario para la generación que se paga a precio spot."
+        }
+      }
+    },
+    "error": {
+      "spot_price_entity_required": "Elegí un sensor de precio spot para este tipo de generación."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "current_cost": {
+        "name": "Costo actual (con IVA)"
+      },
+      "current_cost_excl_iva": {
+        "name": "Costo actual (sin IVA)"
+      },
+      "iva_rate": {
+        "name": "Tasa de IVA"
+      },
+      "price_simple_low": {
+        "name": "Simple — Tramo bajo (sin IVA)"
+      },
+      "price_simple_mid": {
+        "name": "Simple — Tramo medio (sin IVA)"
+      },
+      "price_simple_high": {
+        "name": "Simple — Tramo alto (sin IVA)"
+      },
+      "price_double_llano": {
+        "name": "Doble — Llano (sin IVA)"
+      },
+      "price_double_punta": {
+        "name": "Doble — Punta (sin IVA)"
+      },
+      "price_triple_valle": {
+        "name": "Triple — Valle (sin IVA)"
+      },
+      "price_triple_llano": {
+        "name": "Triple — Llano (sin IVA)"
+      },
+      "price_triple_punta": {
+        "name": "Triple — Punta (sin IVA)"
+      },
+      "current_period": {
+        "name": "Período actual",
+        "state": {
+          "simple": "Simple",
+          "valle": "Valle",
+          "llano": "Llano",
+          "punta": "Punta"
+        }
+      },
+      "next_change": {
+        "name": "Próximo cambio de tarifa"
+      },
+      "next_period": {
+        "name": "Próximo período",
+        "state": {
+          "simple": "Simple",
+          "valle": "Valle",
+          "llano": "Llano",
+          "punta": "Punta"
+        }
+      },
+      "contract_type": {
+        "name": "Tipo de contrato",
+        "state": {
+          "simple": "Simple",
+          "double": "Doble",
+          "triple": "Triple"
+        }
+      },
+      "export_price": {
+        "name": "Precio de exportación"
+      },
+      "export_price_gross": {
+        "name": "Precio de exportación (bruto)"
+      },
+      "irpf_rate": {
+        "name": "Tasa de IRPF"
+      }
+    }
+  },
+  "selector": {
+    "generation_type": {
+      "options": {
+        "none": "Ninguno",
+        "microgeneration": "Microgeneración (on grid)",
+        "spot": "Generación, con o sin baterías (precio spot)"
+      }
+    }
+  }
+}
