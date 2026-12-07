@@ -43,14 +43,16 @@
 | **Punta (peak) window** | No | `18-22` | 4-hour peak window for Double and Triple contracts. Choose `17-21`, `18-22`, or `19-23` to match your UTE plan. Ignored for Simple. |
 | **Apply national holidays** | No | `true` | When enabled, Uruguayan national holidays use the holiday schedule (all-llano for Double; for Triple: valle `00:00–07:00`, llano `07:00–00:00`) instead of the weekday schedule. |
 | **Monthly consumption entity** | No | *(low tier)* | Entity ID of a sensor that reports your monthly kWh consumption (e.g. a utility meter). Used only for the Simple contract to select the consumption tier (0–100, 101–600, or 601+ kWh/month). If left blank or the entity is unavailable, the low tier (0–100 kWh/month) is used. |
+| **Generation type** | No | None | Your contract for [exporting energy](../../README.md#selling-energy-to-ute). Adds the export sensors; choosing None removes them. |
+| **Spot price sensor** | Only for spot | *(none)* | Sensor with the hourly spot price in UYU/kWh. Export prices are unavailable while it has no valid number. |
 
 ---
 
 ## Updating settings later
 
 Go to **Settings › Devices & Services › UTE Tarifas › Configure** to open the
-options flow.  From there you can update the punta window, the monthly
-consumption entity, and the **Apply national holidays** toggle.
+options flow.  From there you can change any setting, including the contract type.
+Changes apply immediately and keep the existing entity IDs.
 
 ---
 

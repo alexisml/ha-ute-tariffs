@@ -10,6 +10,8 @@ CONF_CONTRACT_TYPE = "contract_type"
 CONF_PUNTA_SCHEDULE = "punta_schedule"
 CONF_USE_NATIONAL_HOLIDAYS = "use_national_holidays"
 CONF_MONTHLY_KWH_ENTITY = "monthly_kwh_entity"
+CONF_GENERATION_TYPE = "generation_type"
+CONF_SPOT_PRICE_ENTITY = "spot_price_entity"
 
 # Country is always Uruguay — not user-configurable.
 DEFAULT_COUNTRY = "UY"
@@ -38,6 +40,21 @@ class ContractType(StrEnum):
     SIMPLE = "simple"
     DOUBLE = "double"
     TRIPLE = "triple"
+
+
+class GenerationType(StrEnum):
+    """Generation contract under which energy is exported to the grid."""
+
+    NONE = "none"
+    MICROGENERATION = "microgeneration"
+    SPOT = "spot"
+
+
+class ExportPricing(StrEnum):
+    """How a generation contract prices exported energy."""
+
+    TARIFF = "tariff"
+    SPOT = "spot"
 
 
 class TariffPeriod(StrEnum):

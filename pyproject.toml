@@ -21,7 +21,7 @@ dev = [
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
-addopts = "--cov=custom_components.ute_tarifas.tariff --cov-report=term-missing --cov-fail-under=90"
+addopts = "--cov=custom_components.ute_tarifas.tariff --cov=custom_components.ute_tarifas.export --cov-report=term-missing --cov-fail-under=90"
 
 [tool.ruff]
 line-length = 100

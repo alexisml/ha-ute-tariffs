@@ -40,13 +40,17 @@ requiring any reconfiguration.
 Sources
 -------
 * https://www.ute.com.uy/Tarifas
+* Decree 339/025 (2026 rates): https://www.impo.com.uy/bases/decretos/339-2025
+* Decree 173/010 (microgeneration): https://www.impo.com.uy/bases/decretos/173-2010
+* Decree 147/023 (generation paid at spot): https://www.impo.com.uy/bases/decretos/147-2023
 """
 
 from __future__ import annotations
 
 from datetime import date, time
 
-from .const import ContractType, TariffPeriod
+from .const import ContractType, ExportPricing, GenerationType, TariffPeriod
+from .export import GenerationPlan, RateRange
 from .tariff import PriceRange, ScheduleRange, TimeBlock
 
 # ---------------------------------------------------------------------------
@@ -150,3 +154,26 @@ UTE_SCHEDULE_RANGES: dict[ContractType, list[ScheduleRange]] = {
         ),
     ],
 }
+
+# ---------------------------------------------------------------------------
+# Energy export
+# ---------------------------------------------------------------------------
+# Pricing rule of each generation contract.  To add a contract, add a member to
+# GenerationType, an entry here, and its label in the translation files.
+
+UTE_GENERATION_PLANS: dict[GenerationType, list[GenerationPlan]] = {
+    # Decree 173/010: paid at the energy charge of the customer's own tariff.
+    GenerationType.MICROGENERATION: [
+        GenerationPlan(date(2010, 7, 1), date(2099, 12, 31), ExportPricing.TARIFF),
+    ],
+    # Decree 147/023: paid at the hourly spot price.
+    GenerationType.SPOT: [
+        GenerationPlan(date(2023, 5, 17), date(2099, 12, 31), ExportPricing.SPOT),
+    ],
+}
+
+# IRPF withheld by UTE from individuals.  Source: MIEM microgeneration guide
+# (January 2013), section 4.  No newer source found, so confirm against a bill.
+UTE_IRPF_RANGES: list[RateRange] = [
+    RateRange(date(2010, 7, 1), date(2099, 12, 31), 0.12),
+]

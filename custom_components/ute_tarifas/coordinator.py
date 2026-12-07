@@ -12,17 +12,26 @@ from homeassistant.util import dt as dt_util
 
 from .const import (
     CONF_CONTRACT_TYPE,
+    CONF_GENERATION_TYPE,
     CONF_MONTHLY_KWH_ENTITY,
     CONF_PUNTA_SCHEDULE,
+    CONF_SPOT_PRICE_ENTITY,
     CONF_USE_NATIONAL_HOLIDAYS,
     DEFAULT_COUNTRY,
     DEFAULT_PUNTA_SCHEDULE,
     DEFAULT_USE_NATIONAL_HOLIDAYS,
     IVA_RATE,
     ContractType,
+    GenerationType,
     TariffPeriod,
 )
-from .prices import UTE_PRICE_RANGES, UTE_SCHEDULE_RANGES
+from .export import ExportCalculator, ExportSnapshot, parse_price
+from .prices import (
+    UTE_GENERATION_PLANS,
+    UTE_IRPF_RANGES,
+    UTE_PRICE_RANGES,
+    UTE_SCHEDULE_RANGES,
+)
 from .tariff import (
     ScheduleRange,
     TariffCalculator,
@@ -35,10 +44,14 @@ _LOGGER = logging.getLogger(__name__)
 
 @dataclass(frozen=True)
 class CoordinatorPayload:
-    """Coordinator payload holding the latest tariff snapshot and contract type."""
+    """Latest tariff snapshot and contract type.
+
+    ``export`` is ``None`` when no generation contract is configured.
+    """
 
     snapshot: TariffSnapshot
     contract_type: ContractType
+    export: ExportSnapshot | None
 
 
 def _build_schedule_ranges(
@@ -130,12 +143,33 @@ class UteTarifasCoordinator(DataUpdateCoordinator[CoordinatorPayload]):
         self._contract_type = contract_type
         self._last_bad_monthly_state: str | None = None
 
+        generation_type = GenerationType(config.get(CONF_GENERATION_TYPE, GenerationType.NONE))
+        self._spot_price_entity: str = config.get(CONF_SPOT_PRICE_ENTITY, "")
+        self._export_calculator: ExportCalculator | None = None
+        if generation_type != GenerationType.NONE:
+            self._export_calculator = ExportCalculator(
+                plans=UTE_GENERATION_PLANS[generation_type],
+                irpf_ranges=UTE_IRPF_RANGES,
+            )
+
         super().__init__(
             hass,
             _LOGGER,
             name="UTE Tarifas",
             update_interval=timedelta(minutes=1),
         )
+
+    @property
+    def exports_energy(self) -> bool:
+        """Return whether a generation contract is configured."""
+        return self._export_calculator is not None
+
+    def _spot_price(self) -> float | None:
+        """Return the spot price reported by the configured entity, if usable."""
+        if not self._spot_price_entity:
+            return None
+        state = self.hass.states.get(self._spot_price_entity)
+        return parse_price(state.state if state else None)
 
     async def _async_update_data(self) -> CoordinatorPayload:
         """Fetch the latest tariff snapshot.
@@ -176,7 +210,17 @@ class UteTarifasCoordinator(DataUpdateCoordinator[CoordinatorPayload]):
             else:
                 self._calculator.monthly_kwh = 0
         try:
-            snapshot = self._calculator.snapshot(dt_util.now())
+            now = dt_util.now()
+            snapshot = self._calculator.snapshot(now)
         except ValueError as err:
             raise UpdateFailed(f"Tariff calculation failed: {err}") from err
-        return CoordinatorPayload(snapshot=snapshot, contract_type=self._contract_type)
+        export: ExportSnapshot | None = None
+        if self._export_calculator is not None:
+            export = self._export_calculator.snapshot(
+                now,
+                tariff_rate=snapshot.tariff_export_rate,
+                spot_price=self._spot_price(),
+            )
+        return CoordinatorPayload(
+            snapshot=snapshot, contract_type=self._contract_type, export=export
+        )

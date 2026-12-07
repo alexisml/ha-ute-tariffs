@@ -51,18 +51,24 @@ flowchart TD
     COORD["coordinator.py\nPoll loop (60 s)"]
     SENSOR["sensor.py\n15 sensor entities\n(5 main + 10 diagnostic)"]
     TARIFF["tariff.py\nPure calculation engine"]
+    EXPORT["export.py\nExport price calculation"]
     PRICES["prices.py\nCanonical UTE data"]
     CONST["const.py\nConstants + enums"]
 
     INIT --> COORD
     INIT --> SENSOR
     CF --> CONST
-    CF --> TARIFF
+    CF --> PRICES
     COORD --> TARIFF
     COORD --> PRICES
     SENSOR --> COORD
     TARIFF --> CONST
     PRICES --> TARIFF
+    PRICES --> EXPORT
+    COORD --> EXPORT
+    SENSOR --> EXPORT
+    EXPORT --> TARIFF
+    EXPORT --> CONST
     PRICES --> CONST
 ```
 
@@ -131,6 +137,19 @@ ScheduleRange(
     holiday_blocks=_VALLE_ALL_DAY,
 ),
 ```
+
+---
+
+## How to add a generation contract or change IRPF
+
+Both are date-bounded in `prices.py`, like prices:
+
+- **IRPF:** close the last `RateRange` in `UTE_IRPF_RANGES` and append the new rate.
+- **New contract:** add a member to `GenerationType` in `const.py`, an entry in
+  `UTE_GENERATION_PLANS`, and its label under `selector.generation_type.options`
+  in `strings.json` and `translations/*.json`.
+- **New pricing rule:** also add it to `ExportPricing` and handle it in
+  `ExportCalculator.snapshot()`.
 
 ---
 

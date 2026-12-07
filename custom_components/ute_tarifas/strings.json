@@ -9,18 +9,25 @@
           "contract_type": "Residential contract type",
           "punta_schedule": "Punta (peak) window",
           "use_national_holidays": "Apply national holidays",
-          "monthly_kwh_entity": "Monthly consumption entity (optional)"
+          "monthly_kwh_entity": "Monthly consumption entity (optional)",
+          "generation_type": "Generation type",
+          "spot_price_entity": "Spot price sensor"
         },
         "data_description": {
           "contract_type": "The UTE residential plan you are subscribed to (Simple, Double, or Triple).",
           "punta_schedule": "Peak-rate window for Double and Triple contracts. Select the 4-hour block that matches your UTE plan (default: 18:00–22:00).",
           "use_national_holidays": "When enabled, national holidays use the weekend/off-peak schedule instead of the workday schedule.",
-          "monthly_kwh_entity": "Entity ID of a sensor that reports monthly kWh consumption (e.g. a utility meter). Used only for the Simple contract to select the consumption tier. If left blank or unavailable, the low tier (0–100 kWh/month) is used."
+          "monthly_kwh_entity": "Entity ID of a sensor that reports monthly kWh consumption (e.g. a utility meter). Used only for the Simple contract to select the consumption tier. If left blank or unavailable, the low tier (0–100 kWh/month) is used.",
+          "generation_type": "Your contract for exporting energy to the grid. Choose None if you do not export.",
+          "spot_price_entity": "Sensor with the hourly spot price, in UYU/kWh. Only needed for generation paid at the spot price."
         }
       }
     },
     "abort": {
       "already_configured": "UTE Tarifas is already configured."
+    },
+    "error": {
+      "spot_price_entity_required": "Choose a spot price sensor for this generation type."
     }
   },
   "options": {
@@ -28,16 +35,25 @@
       "init": {
         "title": "UTE Tarifas options",
         "data": {
+          "contract_type": "Residential contract type",
           "punta_schedule": "Punta (peak) window",
           "monthly_kwh_entity": "Monthly consumption entity (optional)",
-          "use_national_holidays": "Apply national holidays"
+          "use_national_holidays": "Apply national holidays",
+          "generation_type": "Generation type",
+          "spot_price_entity": "Spot price sensor"
         },
         "data_description": {
+          "contract_type": "The UTE residential plan you are subscribed to (Simple, Double, or Triple).",
           "punta_schedule": "Peak-rate window for Double and Triple contracts (default: 18:00–22:00).",
           "monthly_kwh_entity": "Entity ID of a sensor that reports monthly kWh consumption. If left blank or unavailable, the cheapest Simple tier is used.",
-          "use_national_holidays": "When enabled, national holidays use the weekend/off-peak schedule instead of the workday schedule."
+          "use_national_holidays": "When enabled, national holidays use the weekend/off-peak schedule instead of the workday schedule.",
+          "generation_type": "Your contract for exporting energy to the grid. Choose None if you do not export.",
+          "spot_price_entity": "Sensor with the hourly spot price, in UYU/kWh. Only needed for generation paid at the spot price."
         }
       }
+    },
+    "error": {
+      "spot_price_entity_required": "Choose a spot price sensor for this generation type."
     }
   },
   "entity": {
@@ -103,6 +119,24 @@
           "double": "Double",
           "triple": "Triple"
         }
+      },
+      "export_price": {
+        "name": "Export Price"
+      },
+      "export_price_gross": {
+        "name": "Export Price (gross)"
+      },
+      "irpf_rate": {
+        "name": "IRPF Rate"
+      }
+    }
+  },
+  "selector": {
+    "generation_type": {
+      "options": {
+        "none": "None",
+        "microgeneration": "Microgeneration (on grid)",
+        "spot": "Generation, with or without batteries (spot price)"
       }
     }
   }

@@ -9,18 +9,25 @@
           "contract_type": "Tipo de contrato residencial",
           "punta_schedule": "Ventana punta",
           "use_national_holidays": "Aplicar feriados nacionales",
-          "monthly_kwh_entity": "Entidad de consumo mensual (opcional)"
+          "monthly_kwh_entity": "Entidad de consumo mensual (opcional)",
+          "generation_type": "Tipo de generación",
+          "spot_price_entity": "Sensor de precio spot"
         },
         "data_description": {
           "contract_type": "El plan residencial de UTE al que estás suscripto (Simple, Doble o Triple).",
           "punta_schedule": "Ventana de tarifa punta para contratos Doble y Triple. Seleccioná el bloque de 4 horas que corresponde a tu plan UTE (por defecto: 18:00–22:00).",
           "use_national_holidays": "Cuando está activado, los feriados nacionales usan el horario de fin de semana (sin punta) en lugar del horario de día hábil.",
-          "monthly_kwh_entity": "ID de la entidad que reporta el consumo mensual en kWh (por ejemplo, un medidor de utilidad). Solo se usa para el contrato Simple para seleccionar el tramo de consumo. Si no se configura o no está disponible, se usa el tramo más económico (0–100 kWh)."
+          "monthly_kwh_entity": "ID de la entidad que reporta el consumo mensual en kWh (por ejemplo, un medidor de utilidad). Solo se usa para el contrato Simple para seleccionar el tramo de consumo. Si no se configura o no está disponible, se usa el tramo más económico (0–100 kWh).",
+          "generation_type": "Tu contrato para inyectar energía a la red. Elegí Ninguno si no inyectás.",
+          "spot_price_entity": "Sensor con el precio spot horario, en UYU/kWh. Solo es necesario para la generación que se paga a precio spot."
         }
       }
     },
     "abort": {
       "already_configured": "UTE Tarifas ya está configurado."
+    },
+    "error": {
+      "spot_price_entity_required": "Elegí un sensor de precio spot para este tipo de generación."
     }
   },
   "options": {
@@ -28,16 +35,25 @@
       "init": {
         "title": "Opciones de UTE Tarifas",
         "data": {
+          "contract_type": "Tipo de contrato residencial",
           "punta_schedule": "Ventana punta",
           "monthly_kwh_entity": "Entidad de consumo mensual (opcional)",
-          "use_national_holidays": "Aplicar feriados nacionales"
+          "use_national_holidays": "Aplicar feriados nacionales",
+          "generation_type": "Tipo de generación",
+          "spot_price_entity": "Sensor de precio spot"
         },
         "data_description": {
+          "contract_type": "El plan residencial de UTE al que estás suscripto (Simple, Doble o Triple).",
           "punta_schedule": "Ventana de tarifa punta para contratos Doble y Triple (por defecto: 18:00–22:00).",
           "monthly_kwh_entity": "ID de la entidad que reporta el consumo mensual en kWh. Si no está disponible, se usa el tramo más económico del contrato Simple.",
-          "use_national_holidays": "Cuando está activado, los feriados nacionales usan el horario de fin de semana (sin punta) en lugar del horario de día hábil."
+          "use_national_holidays": "Cuando está activado, los feriados nacionales usan el horario de fin de semana (sin punta) en lugar del horario de día hábil.",
+          "generation_type": "Tu contrato para inyectar energía a la red. Elegí Ninguno si no inyectás.",
+          "spot_price_entity": "Sensor con el precio spot horario, en UYU/kWh. Solo es necesario para la generación que se paga a precio spot."
         }
       }
+    },
+    "error": {
+      "spot_price_entity_required": "Elegí un sensor de precio spot para este tipo de generación."
     }
   },
   "entity": {
@@ -103,6 +119,24 @@
           "double": "Doble",
           "triple": "Triple"
         }
+      },
+      "export_price": {
+        "name": "Precio de exportación"
+      },
+      "export_price_gross": {
+        "name": "Precio de exportación (bruto)"
+      },
+      "irpf_rate": {
+        "name": "Tasa de IRPF"
+      }
+    }
+  },
+  "selector": {
+    "generation_type": {
+      "options": {
+        "none": "Ninguno",
+        "microgeneration": "Microgeneración (on grid)",
+        "spot": "Generación, con o sin baterías (precio spot)"
       }
     }
   }

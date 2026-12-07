@@ -67,6 +67,16 @@ flowchart LR
 | `next_period` | — | Period active after the next change |
 | `contract_type` | — | `simple`, `double`, or `triple` |
 
+### Export sensors
+
+Only present when a **Generation type** is configured. See [Selling energy to UTE](#selling-energy-to-ute).
+
+| Sensor | Unit | Description |
+|--------|------|-------------|
+| `export_price` | UYU/kWh | What you earn per exported kWh, after IRPF |
+| `export_price_gross` | UYU/kWh | Same, before IRPF (diagnostic) |
+| `irpf_rate` | % | IRPF withheld by UTE (diagnostic) |
+
 All sensors are grouped under a single **UTE Tarifas** device in the HA UI.
 
 ---
@@ -99,6 +109,43 @@ Restart Home Assistant and add the integration from the UI.
 | **Punta (peak) window** | `18-22` | 4-hour peak window for Double/Triple contracts: `17-21`, `18-22`, or `19-23`. Ignored for Simple. |
 | **Monthly consumption entity** | *(none)* | Optional entity ID reporting monthly kWh (e.g. a utility meter); used to select the Simple tier. If left blank or unavailable, the cheapest tier (0–100 kWh/month) is used. |
 | **Apply national holidays** | `true` | Toggle holiday detection on/off |
+| **Generation type** | None | Your contract for exporting energy; adds the export sensors. |
+| **Spot price sensor** | *(none)* | Sensor in UYU/kWh. Required only for generation paid at the spot price. |
+
+All settings can be changed later with **Configure**.
+
+---
+
+## Selling energy to UTE
+
+Pick a **Generation type** under **Configure**, then set
+`sensor.ute_tarifas_export_price` as the price entity for energy returned to
+the grid in **Settings › Dashboards › Energy**.
+
+| Generation type | Price before IRPF | Source |
+|---|---|---|
+| Microgeneration (on grid) | Energy charge of your contract right now, excluding IVA. On Simple, the 0–100 kWh rate is replaced by the 101–600 kWh one. | [Decree 173/010][d173], arts. 4 and 5 |
+| Generation, with or without batteries | Hourly spot price, read from the sensor you choose | [Decree 147/023][d147], art. 4 |
+
+UTE documents the purchase, withholds tax from individuals, and pays as a
+discount on the next bill ([purchase contract][contract], clause V). Import
+rates come from [decree 339/025][d339].
+
+**Assumptions to check against your bill:**
+
+- **IRPF is 12%**, with no IVA for individuals. This comes from the industry
+  ministry's [January 2013 guide][guide] (section 4); no newer source was found.
+- **Double and Triple exports are priced by the period in which they happen.**
+  The decree refers only to the contracted tariff.
+
+**Not covered:** the separate import rates for customers with generation (SG
+tariffs), and UTE's yearly export limits.
+
+[d173]: https://www.impo.com.uy/bases/decretos/173-2010
+[d147]: https://www.impo.com.uy/bases/decretos/147-2023
+[d339]: https://www.impo.com.uy/bases/decretos/339-2025
+[contract]: https://portal.ute.com.uy/sites/default/files/files-cuerpo-paginas/Contrato%20de%20Compra%20de%20Energ%C3%ADa%20El%C3%A9ctrica%20a%20Microgeneradores.pdf
+[guide]: https://www.gub.uy/ministerio-industria-energia-mineria/sites/ministerio-industria-energia-mineria/files/documentos/publicaciones/Guia%20para%20microgeneracion%20en%20Uruguay%20-%20enero%202013.pdf
 
 ---
 
