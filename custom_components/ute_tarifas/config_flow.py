@@ -6,7 +6,7 @@ from typing import Any
 
 import voluptuous as vol
 from homeassistant import config_entries
-from homeassistant.data_entry_flow import FlowResult
+from homeassistant.config_entries import ConfigFlowResult
 from homeassistant.helpers.selector import (
     EntitySelector,
     EntitySelectorConfig,
@@ -31,7 +31,8 @@ from .const import (
 )
 from .prices import UTE_GENERATION_PLANS
 
-SETTINGS_SCHEMA = vol.Schema(
+# Typed loosely: newer Home Assistant replaces voluptuous with a compatible library.
+SETTINGS_SCHEMA: Any = vol.Schema(
     {
         vol.Required(CONF_CONTRACT_TYPE, default=ContractType.SIMPLE.value): vol.In(
             [ct.value for ct in ContractType]
@@ -40,7 +41,9 @@ SETTINGS_SCHEMA = vol.Schema(
             PUNTA_SCHEDULE_OPTIONS
         ),
         vol.Optional(CONF_USE_NATIONAL_HOLIDAYS, default=DEFAULT_USE_NATIONAL_HOLIDAYS): bool,
-        vol.Optional(CONF_MONTHLY_KWH_ENTITY, default=""): str,
+        vol.Optional(CONF_MONTHLY_KWH_ENTITY): EntitySelector(
+            EntitySelectorConfig(domain=["sensor", "input_number"])
+        ),
         vol.Required(CONF_GENERATION_TYPE, default=GenerationType.NONE.value): SelectSelector(
             SelectSelectorConfig(
                 options=[gt.value for gt in GenerationType],
@@ -58,8 +61,8 @@ def _settings(user_input: dict[str, Any]) -> dict[str, Any]:
     """Return the settings to store for a submitted form."""
     return {
         **user_input,
-        CONF_MONTHLY_KWH_ENTITY: user_input[CONF_MONTHLY_KWH_ENTITY].strip(),
         # Stored even when blank, so options can clear a value set during setup.
+        CONF_MONTHLY_KWH_ENTITY: user_input.get(CONF_MONTHLY_KWH_ENTITY, ""),
         CONF_SPOT_PRICE_ENTITY: user_input.get(CONF_SPOT_PRICE_ENTITY, ""),
     }
 
@@ -82,9 +85,7 @@ class UteTarifasConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
     VERSION = 1
 
-    async def async_step_user(
-        self, user_input: dict[str, Any] | None = None
-    ) -> FlowResult:
+    async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Handle the first (and only) setup step."""
         await self.async_set_unique_id(DOMAIN)
         self._abort_if_unique_id_configured()
@@ -112,9 +113,7 @@ class UteTarifasConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 class UteTarifasOptionsFlow(config_entries.OptionsFlow):
     """Allow the user to change any setting after the initial setup."""
 
-    async def async_step_init(
-        self, user_input: dict[str, Any] | None = None
-    ) -> FlowResult:
+    async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Show and process the settings form."""
         errors: dict[str, str] = {}
         if user_input is not None:

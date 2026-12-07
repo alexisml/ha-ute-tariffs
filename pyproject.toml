@@ -3,29 +3,31 @@ name = "ute-tarifas"
 version = "0.1.0"
 description = "Home Assistant custom integration for UTE residential tariffs"
 readme = "README.md"
-requires-python = ">=3.12"
+# For development; the integration itself runs on the Python of Home Assistant 2025.5 (3.13).
+requires-python = ">=3.14.2"
 dependencies = []
 
 [project.optional-dependencies]
 dev = [
-  # Pin to match HA 2025.5.0 — update this when HA bumps the holidays pin.
-  # Do NOT declare holidays in manifest.json: HA always ships it (used by core
-  # workday + holiday integrations), so we rely on HA's version to avoid conflicts.
-  "holidays==0.70",
-  "pytest==9.0.3",
-  "pytest-cov==7.1.0",
+  # Not pinned, so CI tests against the latest Home Assistant.  Also provides pytest.
+  "pytest-homeassistant-custom-component",
   "pyright==1.1.408",
   "ruff==0.11.13",
 ]
 
+# Installing this project only installs its dependencies; Home Assistant loads the code.
+[tool.setuptools]
+packages = []
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
-addopts = "--cov=custom_components.ute_tarifas.tariff --cov=custom_components.ute_tarifas.export --cov-report=term-missing --cov-fail-under=90"
+asyncio_mode = "auto"
+addopts = "--cov=custom_components.ute_tarifas --cov-report=term-missing --cov-fail-under=90"
 
 [tool.ruff]
 line-length = 100
-target-version = "py312"
+target-version = "py313"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]
