@@ -13,8 +13,6 @@ CONF_MONTHLY_KWH_ENTITY = "monthly_kwh_entity"
 CONF_GENERATION_TYPE = "generation_type"
 CONF_SPOT_PRICE_ENTITY = "spot_price_entity"
 
-# Country is always Uruguay — not user-configurable.
-DEFAULT_COUNTRY = "UY"
 DEFAULT_USE_NATIONAL_HOLIDAYS = True
 
 # Punta window options (format: "start-end", always 4-hour blocks).
@@ -25,12 +23,14 @@ DEFAULT_PUNTA_SCHEDULE = "18-22"
 # IVA (Impuesto al Valor Agregado) rate applied to UTE tariffs in Uruguay.
 IVA_RATE = 0.22
 
-# Maximum number of (country, year) entries kept in the holiday cache.
-# In practice only 1-2 years are ever needed per HA instance lifetime.
-HOLIDAY_CACHE_MAX_SIZE = 5
+# National holidays as (month, day); punta does not apply on them.
+NATIONAL_HOLIDAYS = frozenset({(1, 1), (5, 1), (7, 18), (8, 25), (12, 25)})
 
-# Maximum number of day-boundaries to scan forward when looking for the next
-# tariff period change (e.g. skipping same-period weekend days).
+# Upper limits of the first two Simple tiers.
+SIMPLE_LOW_MAX_KWH = 100
+SIMPLE_MID_MAX_KWH = 600
+
+# How far ahead to look for the next period change.
 SCHEDULE_SCAN_DAYS = 14
 
 

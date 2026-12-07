@@ -8,7 +8,7 @@ required.
 Updating prices
 ---------------
 1. Set ``end`` on the current last entry to the day before the new rates apply.
-2. Append a new :class:`~custom_components.ute_tarifas.tariff.PriceRange` with
+2. Append a new :class:`~custom_components.ute_tarifas.models.PriceRange` with
    the new rates and the correct ``start`` / ``end`` dates.
 
 Example::
@@ -28,11 +28,11 @@ Example::
         triple_valle=2.5, triple_llano=5.4, triple_punta=12.5,
     ),
 
-Updating a schedule (e.g. new punta hours from 2027-01-01)
+Updating a schedule (e.g. new valle hours from 2027-01-01)
 -----------------------------------------------------------
 1. Set ``end=date(2026, 12, 31)`` on the current last entry for that contract.
-2. Append a new :class:`~custom_components.ute_tarifas.tariff.ScheduleRange`
-   with ``start=date(2027, 1, 1)`` and the revised blocks.
+2. Append a new :class:`~custom_components.ute_tarifas.models.ScheduleRange`
+   with ``start=date(2027, 1, 1)`` and the new valle hours.
 
 Both types of change propagate to all users on the specified date without
 requiring any reconfiguration.
@@ -47,47 +47,10 @@ Sources
 
 from __future__ import annotations
 
-from datetime import date, time
+from datetime import date
 
-from .const import ContractType, ExportPricing, GenerationType, TariffPeriod
-from .export import GenerationPlan, RateRange
-from .tariff import PriceRange, ScheduleRange, TimeBlock
-
-# ---------------------------------------------------------------------------
-# Reusable block lists
-# ---------------------------------------------------------------------------
-
-_SIMPLE_ALL_DAY: list[TimeBlock] = [
-    TimeBlock(time(0, 0), time(0, 0), TariffPeriod.SIMPLE),
-]
-
-# DOUBLE (Doble Horario) off-peak is LLANO; weekends and holidays are all-llano.
-_LLANO_ALL_DAY: list[TimeBlock] = [
-    TimeBlock(time(0, 0), time(0, 0), TariffPeriod.LLANO),
-]
-
-# TRIPLE (Triple Horario) weekends and holidays have no punta:
-# valle (00:00–07:00) and llano (07:00–24:00).
-_TRIPLE_WEEKEND_HOLIDAY: list[TimeBlock] = [
-    TimeBlock(time(0, 0), time(7, 0), TariffPeriod.VALLE),
-    TimeBlock(time(7, 0), time(0, 0), TariffPeriod.LLANO),
-]
-
-# Doble Horario workday: llano (00:00–18:00, 22:00–24:00) and punta (18:00–22:00).
-_DOUBLE_WORKDAY: list[TimeBlock] = [
-    TimeBlock(time(0, 0), time(18, 0), TariffPeriod.LLANO),
-    TimeBlock(time(18, 0), time(22, 0), TariffPeriod.PUNTA),
-    # end=time(0, 0) is the "until midnight" sentinel; see _contains() in tariff.py
-    TimeBlock(time(22, 0), time(0, 0), TariffPeriod.LLANO),
-]
-
-_TRIPLE_WORKDAY: list[TimeBlock] = [
-    TimeBlock(time(0, 0), time(7, 0), TariffPeriod.VALLE),
-    TimeBlock(time(7, 0), time(18, 0), TariffPeriod.LLANO),
-    TimeBlock(time(18, 0), time(22, 0), TariffPeriod.PUNTA),
-    # end=time(0, 0) is the "until midnight" sentinel; see _contains() in tariff.py
-    TimeBlock(time(22, 0), time(0, 0), TariffPeriod.LLANO),
-]
+from .const import ContractType, ExportPricing, GenerationType
+from .models import GenerationPlan, PriceRange, RateRange, ScheduleRange
 
 # ---------------------------------------------------------------------------
 # Prices
@@ -122,36 +85,15 @@ UTE_PRICE_RANGES: list[PriceRange] = [
 # ---------------------------------------------------------------------------
 # Schedules
 # ---------------------------------------------------------------------------
-# One list of ScheduleRange per contract type.  Multiple entries allow
-# encoding future schedule changes with their effective start date.
+# One list of ScheduleRange per contract type.  Simple has no periods.
 
 UTE_SCHEDULE_RANGES: dict[ContractType, list[ScheduleRange]] = {
-    ContractType.SIMPLE: [
-        ScheduleRange(
-            start=date(2000, 1, 1),
-            end=date(2099, 12, 31),
-            workday_blocks=_SIMPLE_ALL_DAY,
-            weekend_blocks=_SIMPLE_ALL_DAY,
-            holiday_blocks=_SIMPLE_ALL_DAY,
-        ),
-    ],
+    ContractType.SIMPLE: [],
     ContractType.DOUBLE: [
-        ScheduleRange(
-            start=date(2000, 1, 1),
-            end=date(2099, 12, 31),
-            workday_blocks=_DOUBLE_WORKDAY,
-            weekend_blocks=_LLANO_ALL_DAY,
-            holiday_blocks=_LLANO_ALL_DAY,
-        ),
+        ScheduleRange(date(2000, 1, 1), date(2099, 12, 31), valle_hours=range(0)),
     ],
     ContractType.TRIPLE: [
-        ScheduleRange(
-            start=date(2000, 1, 1),
-            end=date(2099, 12, 31),
-            workday_blocks=_TRIPLE_WORKDAY,
-            weekend_blocks=_TRIPLE_WEEKEND_HOLIDAY,
-            holiday_blocks=_TRIPLE_WEEKEND_HOLIDAY,
-        ),
+        ScheduleRange(date(2000, 1, 1), date(2099, 12, 31), valle_hours=range(0, 7)),
     ],
 }
 

@@ -7,12 +7,8 @@ from datetime import UTC, date, datetime
 import pytest
 
 from custom_components.ute_tarifas.const import ContractType, ExportPricing, GenerationType
-from custom_components.ute_tarifas.export import (
-    ExportCalculator,
-    GenerationPlan,
-    RateRange,
-    parse_price,
-)
+from custom_components.ute_tarifas.export import ExportSnapshot, export_snapshot
+from custom_components.ute_tarifas.models import GenerationPlan, RateRange
 from custom_components.ute_tarifas.prices import (
     UTE_GENERATION_PLANS,
     UTE_IRPF_RANGES,
@@ -25,24 +21,29 @@ NOON = datetime(2026, 12, 7, 12, 0, tzinfo=UY_TZ)
 
 
 def _tariff_rate(contract: ContractType, now: datetime, monthly_kwh: int = 0) -> float:
-    return (
-        TariffCalculator(
-            contract_type=contract,
-            price_ranges=UTE_PRICE_RANGES,
-            schedule_ranges=UTE_SCHEDULE_RANGES[contract],
-            monthly_kwh=monthly_kwh,
-        )
-        .snapshot(now)
-        .tariff_export_rate
+    """Return what microgeneration earns under the published tariffs."""
+    calculator = TariffCalculator(
+        contract_type=contract,
+        price_ranges=UTE_PRICE_RANGES,
+        schedule_ranges=UTE_SCHEDULE_RANGES[contract],
     )
+    return calculator.snapshot(now, monthly_kwh=monthly_kwh).tariff_export_rate
 
 
-def _calculator(
-    plans: list[GenerationPlan] | None = None, irpf: list[RateRange] | None = None
-) -> ExportCalculator:
-    return ExportCalculator(
-        plans=UTE_GENERATION_PLANS[GenerationType.MICROGENERATION] if plans is None else plans,
-        irpf_ranges=UTE_IRPF_RANGES if irpf is None else irpf,
+def _export(
+    now: datetime = NOON,
+    plans: list[GenerationPlan] = UTE_GENERATION_PLANS[GenerationType.MICROGENERATION],
+    irpf_ranges: list[RateRange] = UTE_IRPF_RANGES,
+    tariff_rate: float = 5.172,
+    spot_price: float | None = None,
+) -> ExportSnapshot:
+    """Return export prices, by default for microgeneration."""
+    return export_snapshot(
+        now,
+        plans=plans,
+        irpf_ranges=irpf_ranges,
+        tariff_rate=tariff_rate,
+        spot_price=spot_price,
     )
 
 
@@ -55,9 +56,7 @@ def test_triple_export_follows_the_period_and_deducts_irpf(
 ) -> None:
     """Triple exports earn the rate of the current period, less 12% IRPF."""
     now = NOON.replace(hour=hour)
-    result = _calculator().snapshot(
-        now, tariff_rate=_tariff_rate(ContractType.TRIPLE, now), spot_price=None
-    )
+    result = _export(now, tariff_rate=_tariff_rate(ContractType.TRIPLE, now))
     assert result.gross_price == pytest.approx(gross)
     assert result.net_price == pytest.approx(net)
     assert result.irpf_rate == pytest.approx(0.12)
@@ -91,18 +90,14 @@ def test_import_price_keeps_the_first_simple_tier() -> None:
 @pytest.mark.parametrize("spot", [1.5, 0.0])
 def test_spot_contract_uses_the_spot_price(spot: float) -> None:
     """Spot generation ignores the tariff rate, and a spot price of zero is valid."""
-    result = _calculator(UTE_GENERATION_PLANS[GenerationType.SPOT]).snapshot(
-        NOON, tariff_rate=5.172, spot_price=spot
-    )
+    result = _export(plans=UTE_GENERATION_PLANS[GenerationType.SPOT], spot_price=spot)
     assert result.gross_price == spot
     assert result.net_price == pytest.approx(spot * 0.88)
 
 
 def test_missing_spot_price_gives_no_price() -> None:
     """Without a spot price there is no export price, but IRPF is still known."""
-    result = _calculator(UTE_GENERATION_PLANS[GenerationType.SPOT]).snapshot(
-        NOON, tariff_rate=5.172, spot_price=None
-    )
+    result = _export(plans=UTE_GENERATION_PLANS[GenerationType.SPOT])
     assert result.gross_price is None
     assert result.net_price is None
     assert result.irpf_rate == 0.12
@@ -110,38 +105,31 @@ def test_missing_spot_price_gives_no_price() -> None:
 
 def test_dated_rates_and_plans_switch_at_midnight_in_uruguay() -> None:
     """Changes apply on the Uruguayan date, even when the server runs on UTC."""
-    calculator = _calculator(
-        plans=[
-            GenerationPlan(date(2026, 1, 1), date(2026, 12, 31), ExportPricing.TARIFF),
-            GenerationPlan(date(2027, 1, 1), date(2099, 12, 31), ExportPricing.SPOT),
-        ],
-        irpf=[
-            RateRange(date(2026, 1, 1), date(2026, 12, 31), 0.12),
-            RateRange(date(2027, 1, 1), date(2099, 12, 31), 0.10),
-        ],
-    )
-    before = calculator.snapshot(
-        datetime(2027, 1, 1, 2, 59, tzinfo=UTC), tariff_rate=5.0, spot_price=1.0
-    )
-    after = calculator.snapshot(
-        datetime(2027, 1, 1, 3, 0, tzinfo=UTC), tariff_rate=5.0, spot_price=1.0
-    )
+    plans = [
+        GenerationPlan(date(2026, 1, 1), date(2026, 12, 31), ExportPricing.TARIFF),
+        GenerationPlan(date(2027, 1, 1), date(2099, 12, 31), ExportPricing.SPOT),
+    ]
+    irpf = [
+        RateRange(date(2026, 1, 1), date(2026, 12, 31), 0.12),
+        RateRange(date(2027, 1, 1), date(2099, 12, 31), 0.10),
+    ]
+    before = _export(datetime(2027, 1, 1, 2, 59, tzinfo=UTC), plans, irpf, 5.0, 1.0)
+    after = _export(datetime(2027, 1, 1, 3, 0, tzinfo=UTC), plans, irpf, 5.0, 1.0)
     assert (before.gross_price, before.irpf_rate) == (5.0, 0.12)
     assert (after.gross_price, after.irpf_rate) == (1.0, 0.10)
 
 
 def test_no_active_plan_gives_no_price() -> None:
     """An expired contract type has no price."""
-    result = _calculator(
-        plans=[GenerationPlan(date(2020, 1, 1), date(2020, 12, 31), ExportPricing.TARIFF)]
-    ).snapshot(NOON, tariff_rate=5.172, spot_price=None)
+    expired = GenerationPlan(date(2020, 1, 1), date(2020, 12, 31), ExportPricing.TARIFF)
+    result = _export(plans=[expired])
     assert result.gross_price is None
     assert result.net_price is None
 
 
 def test_no_active_irpf_rate_gives_no_net_price() -> None:
     """Gross is still known without an IRPF rate, but net is not guessed."""
-    result = _calculator(irpf=[]).snapshot(NOON, tariff_rate=5.172, spot_price=None)
+    result = _export(irpf_ranges=[])
     assert result.gross_price == 5.172
     assert result.net_price is None
     assert result.irpf_rate is None
@@ -151,23 +139,3 @@ def test_every_generation_type_except_none_has_a_plan() -> None:
     """Every contract offered in the picker can be priced."""
     assert set(UTE_GENERATION_PLANS) == set(GenerationType) - {GenerationType.NONE}
 
-
-@pytest.mark.parametrize(
-    ("state", "expected"),
-    [
-        ("1.25", 1.25),
-        ("0", 0.0),
-        ("-0.5", -0.5),
-        ("unknown", None),
-        ("unavailable", None),
-        ("", None),
-        ("nan", None),
-        ("inf", None),
-        (None, None),
-    ],
-)
-def test_parse_price_accepts_only_finite_numbers(
-    state: str | None, expected: float | None
-) -> None:
-    """A spot sensor without a usable number gives no price."""
-    assert parse_price(state) == expected

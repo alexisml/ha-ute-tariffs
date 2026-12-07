@@ -17,7 +17,7 @@
           "contract_type": "The UTE residential plan you are subscribed to (Simple, Double, or Triple).",
           "punta_schedule": "Peak-rate window for Double and Triple contracts. Select the 4-hour block that matches your UTE plan (default: 18:00–22:00).",
           "use_national_holidays": "When enabled, national holidays use the weekend/off-peak schedule instead of the workday schedule.",
-          "monthly_kwh_entity": "Entity ID of a sensor that reports monthly kWh consumption (e.g. a utility meter). Used only for the Simple contract to select the consumption tier. If left blank or unavailable, the low tier (0–100 kWh/month) is used.",
+          "monthly_kwh_entity": "Sensor that reports monthly kWh consumption (e.g. a utility meter). Used only for the Simple contract, to select the consumption tier. The low tier (0–100 kWh/month) is used until it has a valid value.",
           "generation_type": "Your contract for exporting energy to the grid. Choose None if you do not export.",
           "spot_price_entity": "Sensor with the hourly spot price, in UYU/kWh. Only needed for generation paid at the spot price."
         }
@@ -45,7 +45,7 @@
         "data_description": {
           "contract_type": "The UTE residential plan you are subscribed to (Simple, Double, or Triple).",
           "punta_schedule": "Peak-rate window for Double and Triple contracts (default: 18:00–22:00).",
-          "monthly_kwh_entity": "Entity ID of a sensor that reports monthly kWh consumption. If left blank or unavailable, the cheapest Simple tier is used.",
+          "monthly_kwh_entity": "Sensor that reports monthly kWh consumption (e.g. a utility meter). Used only for the Simple contract, to select the consumption tier. The low tier (0–100 kWh/month) is used until it has a valid value.",
           "use_national_holidays": "When enabled, national holidays use the weekend/off-peak schedule instead of the workday schedule.",
           "generation_type": "Your contract for exporting energy to the grid. Choose None if you do not export.",
           "spot_price_entity": "Sensor with the hourly spot price, in UYU/kWh. Only needed for generation paid at the spot price."

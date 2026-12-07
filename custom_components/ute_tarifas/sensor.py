@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from operator import attrgetter
+from typing import Any
 
 from homeassistant.components.sensor import (
     SensorDeviceClass,
@@ -11,193 +13,114 @@ from homeassistant.components.sensor import (
     SensorEntityDescription,
     SensorStateClass,
 )
-from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import PERCENTAGE, UnitOfEnergy
+from homeassistant.const import PERCENTAGE, EntityCategory, UnitOfEnergy
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
-from homeassistant.helpers.entity_registry import EntityCategory
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import DOMAIN
-from .coordinator import CoordinatorPayload, UteTarifasCoordinator
-from .export import ExportSnapshot
+from .const import DOMAIN, IVA_RATE, GenerationType
+from .coordinator import CoordinatorPayload, UteTarifasConfigEntry, UteTarifasCoordinator
+
+PRICE_TIERS = (
+    "simple_low",
+    "simple_mid",
+    "simple_high",
+    "double_llano",
+    "double_punta",
+    "triple_valle",
+    "triple_llano",
+    "triple_punta",
+)
 
 
 @dataclass(frozen=True, kw_only=True)
 class UteTarifasSensorDescription(SensorEntityDescription):
     """Sensor description for UTE Tarifas sensors."""
 
-    value_fn: Callable[[CoordinatorPayload], object]
+    value_fn: Callable[[CoordinatorPayload], Any]
 
 
-SENSOR_TYPES: list[UteTarifasSensorDescription] = [
-    UteTarifasSensorDescription(
-        key="current_cost",
-        translation_key="current_cost",
-        native_unit_of_measurement=f"UYU/{UnitOfEnergy.KILO_WATT_HOUR}",
+def _measurement(
+    key: str,
+    value_fn: Callable[[CoordinatorPayload], float | None],
+    *,
+    unit: str = f"UYU/{UnitOfEnergy.KILO_WATT_HOUR}",
+    diagnostic: bool = True,
+    precision: int | None = None,
+) -> UteTarifasSensorDescription:
+    """Describe a sensor that shows a price or a rate."""
+    return UteTarifasSensorDescription(
+        key=key,
+        translation_key=key,
+        native_unit_of_measurement=unit,
         state_class=SensorStateClass.MEASUREMENT,
-        value_fn=lambda payload: payload.snapshot.current_cost,
+        entity_category=EntityCategory.DIAGNOSTIC if diagnostic else None,
+        suggested_display_precision=precision,
+        value_fn=value_fn,
+    )
+
+
+SENSOR_TYPES = [
+    _measurement("current_cost", attrgetter("snapshot.current_cost"), diagnostic=False),
+    _measurement("current_cost_excl_iva", attrgetter("snapshot.current_cost_excl_iva")),
+    _measurement("iva_rate", lambda _: round(IVA_RATE * 100, 1), unit=PERCENTAGE),
+    *(
+        _measurement(f"price_{tier}", attrgetter(f"snapshot.active_price_range.{tier}"))
+        for tier in PRICE_TIERS
     ),
-    UteTarifasSensorDescription(
-        key="current_cost_excl_iva",
-        translation_key="current_cost_excl_iva",
-        native_unit_of_measurement=f"UYU/{UnitOfEnergy.KILO_WATT_HOUR}",
-        state_class=SensorStateClass.MEASUREMENT,
-        entity_category=EntityCategory.DIAGNOSTIC,
-        value_fn=lambda payload: payload.snapshot.current_cost_excl_iva,
-    ),
-    UteTarifasSensorDescription(
-        key="iva_rate",
-        translation_key="iva_rate",
-        native_unit_of_measurement=PERCENTAGE,
-        state_class=SensorStateClass.MEASUREMENT,
-        entity_category=EntityCategory.DIAGNOSTIC,
-        value_fn=lambda payload: round(payload.snapshot.iva_rate * 100, 1),
-    ),
-    # --- Diagnostic: all Simple tiers (excl. IVA) ---
-    UteTarifasSensorDescription(
-        key="price_simple_low",
-        translation_key="price_simple_low",
-        native_unit_of_measurement=f"UYU/{UnitOfEnergy.KILO_WATT_HOUR}",
-        state_class=SensorStateClass.MEASUREMENT,
-        entity_category=EntityCategory.DIAGNOSTIC,
-        value_fn=lambda payload: payload.snapshot.active_price_range.simple_low,
-    ),
-    UteTarifasSensorDescription(
-        key="price_simple_mid",
-        translation_key="price_simple_mid",
-        native_unit_of_measurement=f"UYU/{UnitOfEnergy.KILO_WATT_HOUR}",
-        state_class=SensorStateClass.MEASUREMENT,
-        entity_category=EntityCategory.DIAGNOSTIC,
-        value_fn=lambda payload: payload.snapshot.active_price_range.simple_mid,
-    ),
-    UteTarifasSensorDescription(
-        key="price_simple_high",
-        translation_key="price_simple_high",
-        native_unit_of_measurement=f"UYU/{UnitOfEnergy.KILO_WATT_HOUR}",
-        state_class=SensorStateClass.MEASUREMENT,
-        entity_category=EntityCategory.DIAGNOSTIC,
-        value_fn=lambda payload: payload.snapshot.active_price_range.simple_high,
-    ),
-    # --- Diagnostic: all Double tiers (excl. IVA) ---
-    UteTarifasSensorDescription(
-        key="price_double_llano",
-        translation_key="price_double_llano",
-        native_unit_of_measurement=f"UYU/{UnitOfEnergy.KILO_WATT_HOUR}",
-        state_class=SensorStateClass.MEASUREMENT,
-        entity_category=EntityCategory.DIAGNOSTIC,
-        value_fn=lambda payload: payload.snapshot.active_price_range.double_llano,
-    ),
-    UteTarifasSensorDescription(
-        key="price_double_punta",
-        translation_key="price_double_punta",
-        native_unit_of_measurement=f"UYU/{UnitOfEnergy.KILO_WATT_HOUR}",
-        state_class=SensorStateClass.MEASUREMENT,
-        entity_category=EntityCategory.DIAGNOSTIC,
-        value_fn=lambda payload: payload.snapshot.active_price_range.double_punta,
-    ),
-    # --- Diagnostic: all Triple tiers (excl. IVA) ---
-    UteTarifasSensorDescription(
-        key="price_triple_valle",
-        translation_key="price_triple_valle",
-        native_unit_of_measurement=f"UYU/{UnitOfEnergy.KILO_WATT_HOUR}",
-        state_class=SensorStateClass.MEASUREMENT,
-        entity_category=EntityCategory.DIAGNOSTIC,
-        value_fn=lambda payload: payload.snapshot.active_price_range.triple_valle,
-    ),
-    UteTarifasSensorDescription(
-        key="price_triple_llano",
-        translation_key="price_triple_llano",
-        native_unit_of_measurement=f"UYU/{UnitOfEnergy.KILO_WATT_HOUR}",
-        state_class=SensorStateClass.MEASUREMENT,
-        entity_category=EntityCategory.DIAGNOSTIC,
-        value_fn=lambda payload: payload.snapshot.active_price_range.triple_llano,
-    ),
-    UteTarifasSensorDescription(
-        key="price_triple_punta",
-        translation_key="price_triple_punta",
-        native_unit_of_measurement=f"UYU/{UnitOfEnergy.KILO_WATT_HOUR}",
-        state_class=SensorStateClass.MEASUREMENT,
-        entity_category=EntityCategory.DIAGNOSTIC,
-        value_fn=lambda payload: payload.snapshot.active_price_range.triple_punta,
-    ),
-    # --- Schedule / period sensors ---
     UteTarifasSensorDescription(
         key="current_period",
         translation_key="current_period",
-        value_fn=lambda payload: payload.snapshot.current_period,
+        value_fn=attrgetter("snapshot.current_period"),
     ),
     UteTarifasSensorDescription(
         key="next_change",
         translation_key="next_change",
         device_class=SensorDeviceClass.TIMESTAMP,
-        value_fn=lambda payload: payload.snapshot.next_change_at,
+        value_fn=attrgetter("snapshot.next_change_at"),
     ),
     UteTarifasSensorDescription(
         key="next_period",
         translation_key="next_period",
-        value_fn=lambda payload: payload.snapshot.next_period,
+        value_fn=attrgetter("snapshot.next_period"),
     ),
     UteTarifasSensorDescription(
         key="contract_type",
         translation_key="contract_type",
-        value_fn=lambda payload: payload.contract_type,
+        value_fn=attrgetter("contract_type"),
     ),
 ]
 
-
-@dataclass(frozen=True, kw_only=True)
-class UteTarifasExportSensorDescription(SensorEntityDescription):
-    """Sensor description for energy export sensors."""
-
-    value_fn: Callable[[ExportSnapshot], float | None]
-
-
-EXPORT_SENSOR_TYPES: list[UteTarifasExportSensorDescription] = [
-    UteTarifasExportSensorDescription(
-        key="export_price",
-        translation_key="export_price",
-        native_unit_of_measurement=f"UYU/{UnitOfEnergy.KILO_WATT_HOUR}",
-        state_class=SensorStateClass.MEASUREMENT,
-        suggested_display_precision=3,
-        value_fn=lambda export: export.net_price,
-    ),
-    UteTarifasExportSensorDescription(
-        key="export_price_gross",
-        translation_key="export_price_gross",
-        native_unit_of_measurement=f"UYU/{UnitOfEnergy.KILO_WATT_HOUR}",
-        state_class=SensorStateClass.MEASUREMENT,
-        suggested_display_precision=3,
-        entity_category=EntityCategory.DIAGNOSTIC,
-        value_fn=lambda export: export.gross_price,
-    ),
-    UteTarifasExportSensorDescription(
-        key="irpf_rate",
-        translation_key="irpf_rate",
-        native_unit_of_measurement=PERCENTAGE,
-        state_class=SensorStateClass.MEASUREMENT,
-        entity_category=EntityCategory.DIAGNOSTIC,
-        value_fn=lambda export: (
-            None if export.irpf_rate is None else round(export.irpf_rate * 100, 1)
+# Only used when a generation contract is configured.
+EXPORT_SENSOR_TYPES = [
+    _measurement("export_price", attrgetter("export.net_price"), diagnostic=False, precision=3),
+    _measurement("export_price_gross", attrgetter("export.gross_price"), precision=3),
+    _measurement(
+        "irpf_rate",
+        lambda payload: (
+            None
+            if payload.export is None or payload.export.irpf_rate is None
+            else round(payload.export.irpf_rate * 100, 1)
         ),
+        unit=PERCENTAGE,
     ),
 ]
 
 
 async def async_setup_entry(
     hass: HomeAssistant,
-    entry: ConfigEntry,
+    entry: UteTarifasConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     """Set up UTE Tarifas sensors from a config entry."""
-    coordinator: UteTarifasCoordinator = hass.data[DOMAIN][entry.entry_id]
+    coordinator = entry.runtime_data
     async_add_entities(
         UteTarifasSensor(coordinator, entry, description) for description in SENSOR_TYPES
     )
 
-    if coordinator.exports_energy:
+    if coordinator.generation_type != GenerationType.NONE:
         async_add_entities(
             UteTarifasExportSensor(coordinator, entry, description)
             for description in EXPORT_SENSOR_TYPES
@@ -214,16 +137,17 @@ async def async_setup_entry(
             registry.async_remove(entity_id)
 
 
-class UteTarifasEntity(CoordinatorEntity[UteTarifasCoordinator], SensorEntity):
-    """Base for the sensors grouped under the UTE Tarifas device."""
+class UteTarifasSensor(CoordinatorEntity[UteTarifasCoordinator], SensorEntity):
+    """A UTE tariff sensor, grouped with the others under one device."""
 
     _attr_has_entity_name = True
+    entity_description: UteTarifasSensorDescription
 
     def __init__(
         self,
         coordinator: UteTarifasCoordinator,
-        entry: ConfigEntry,
-        description: SensorEntityDescription,
+        entry: UteTarifasConfigEntry,
+        description: UteTarifasSensorDescription,
     ) -> None:
         """Attach the sensor to the device."""
         super().__init__(coordinator)
@@ -236,52 +160,26 @@ class UteTarifasEntity(CoordinatorEntity[UteTarifasCoordinator], SensorEntity):
             model="Residential Tariff",
         )
 
-
-class UteTarifasSensor(UteTarifasEntity):
-    """A coordinator-backed UTE tariff sensor.
-
-    All sensors belong to a single "UTE Tarifas" device so they are
-    grouped together in the Home Assistant UI rather than appearing as
-    orphaned entities.  There are 5 main sensors (current cost, current
-    period, next change, next period, contract type) and 10 diagnostic
-    sensors (cost excl. IVA, IVA rate, and one per price tier).
-    """
-
-    entity_description: UteTarifasSensorDescription
-
     @property
-    def native_value(self) -> object:
+    def native_value(self) -> Any:
         """Return the current sensor value."""
-        payload: CoordinatorPayload = self.coordinator.data
-        return self.entity_description.value_fn(payload)
+        return self.entity_description.value_fn(self.coordinator.data)
 
 
-class UteTarifasExportSensor(UteTarifasEntity):
-    """A sensor about energy exported to the grid.
-
-    Only created when a generation contract is configured.  Unavailable while
-    its value cannot be determined, so exports are never valued at zero by mistake.
-    """
-
-    entity_description: UteTarifasExportSensorDescription
+class UteTarifasExportSensor(UteTarifasSensor):
+    """A sensor about exported energy, with the same entity ID in every language."""
 
     def __init__(
         self,
         coordinator: UteTarifasCoordinator,
-        entry: ConfigEntry,
-        description: UteTarifasExportSensorDescription,
+        entry: UteTarifasConfigEntry,
+        description: UteTarifasSensorDescription,
     ) -> None:
-        """Request the same entity ID whatever language Home Assistant uses."""
+        """Set the entity ID instead of deriving it from the translated name."""
         super().__init__(coordinator, entry, description)
         self.entity_id = f"sensor.{DOMAIN}_{description.key}"
 
     @property
-    def native_value(self) -> float | None:
-        """Return the current sensor value."""
-        export = self.coordinator.data.export
-        return None if export is None else self.entity_description.value_fn(export)
-
-    @property
     def available(self) -> bool:
-        """Return whether the value is known."""
+        """Return whether the value is known, so exports are never valued at zero by mistake."""
         return super().available and self.native_value is not None
