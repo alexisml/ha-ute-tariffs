@@ -35,7 +35,6 @@ Fixes # <!-- issue number, if applicable -->
 
 ## Documentation
 
-- [ ] I included a development memory file under `docs/development-memories/YYYY-MM-DD-short-name.md`.
 - [ ] I updated user-facing docs in `docs/documentation/` where applicable.
 
 ---

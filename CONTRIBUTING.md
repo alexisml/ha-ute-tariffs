@@ -58,7 +58,7 @@ Before opening a request, check the [development guide](docs/documentation/04-de
 
 ### Prerequisites
 
-- Python 3.12+
+- Python 3.14+
 - pip
 
 ### Install dependencies
@@ -110,7 +110,6 @@ ruff check .
 pyright
 
 # Spell checking
-pip install codespell
 codespell
 
 # Secret scanning (requires gitleaks installed separately)

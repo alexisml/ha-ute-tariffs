@@ -24,7 +24,6 @@ Common causes:
 |---------------|-----|
 | `No active price range for YYYY-MM-DD` | Add a `PriceRange` covering today in `prices.py`. |
 | `No active schedule range for YYYY-MM-DD` | Add a `ScheduleRange` covering today in `prices.py`. |
-| `ModuleNotFoundError: holidays` | HACS did not install requirements. Restart HA; if it persists, reinstall the integration. |
 
 ---
 
@@ -43,33 +42,14 @@ Common causes:
 
 ## Holidays are not being detected
 
-1. Confirm **Apply national holidays** is enabled. You can toggle this in the
-   integration options: **Settings › Devices & Services › UTE Tarifas › Configure**.
-2. The country is fixed to `UY` (Uruguay) — the `holidays` package is queried
-   for Uruguayan national holidays.
-3. The `holidays` package must recognise the date as a holiday.  You can test
-   in Python:
-   ```python
-   import holidays
-   from datetime import date
-   d = date(2026, 1, 1)           # New Year's Day
-   print(d in holidays.country_holidays("UY", years=d.year))  # True
-   ```
-4. If the package does not list the date, it may not be a *national* holiday in
-   the `holidays` database.  You can work around this by disabling holiday
-   detection and treating the day as a weekday.
+Check that **Apply national holidays** is on under **Configure**. Only January 1,
+May 1, July 18, August 25 and December 25 count.
 
 ---
 
-## `next_change` sensor shows a date far in the future
+## The next cost change is unknown
 
-This is expected when today falls in the last period of the day and the next
-event is `prices.py` boundary (e.g. a future price update).  The sensor always
-reports the **earlier** of the next block boundary and the next
-pricing/schedule update.
-
-If the value looks wrong, enable debug logging and look for
-`"next_tariff_data_change"` in the logs.
+This is normal on Simple, unless a price change is already scheduled.
 
 ---
 
@@ -99,4 +79,4 @@ Restart Home Assistant.  The integration will log:
 
 ---
 
-*← [Development Guide](04-development-guide.md) · [User Manual](01-user-manual.md)*
+*← [Development Guide](04-development-guide.md)*

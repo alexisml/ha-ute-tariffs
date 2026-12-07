@@ -1,4 +1,4 @@
-name: Type Check
+name: Lint
 
 on:
   push:
@@ -10,10 +10,10 @@ permissions:
   contents: read
 
 jobs:
-  type-check:
-    name: Python type check (Pyright)
+  lint:
+    name: Lint, types and spelling
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
 
@@ -25,5 +25,13 @@ jobs:
       - name: Install dependencies
         run: pip install -e .[dev]
 
-      - name: Run Pyright
+      - name: Ruff
+        run: ruff check .
+
+      - name: Pyright
+        if: ${{ !cancelled() }}
         run: pyright
+
+      - name: Codespell
+        if: ${{ !cancelled() }}
+        run: codespell
