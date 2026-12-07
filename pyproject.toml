@@ -11,6 +11,7 @@ dependencies = []
 dev = [
   # Not pinned, so CI tests against the latest Home Assistant.  Also provides pytest.
   "pytest-homeassistant-custom-component",
+  "codespell==2.4.1",
   "pyright==1.1.408",
   "ruff==0.11.13",
 ]
