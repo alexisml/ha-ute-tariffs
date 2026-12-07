@@ -211,6 +211,16 @@ For Double and Triple contracts this field is ignored.
 | `price_triple_llano` | Diagnostic | UYU/kWh | Triple — llano rate excl. IVA. |
 | `price_triple_punta` | Diagnostic | UYU/kWh | Triple — punta rate excl. IVA. |
 
+With a generation type configured, three more sensors are added:
+
+| Key | Category | Unit | Description |
+|-----|----------|------|-------------|
+| `export_price` | — | UYU/kWh | What you earn per exported kWh, after IRPF. |
+| `export_price_gross` | Diagnostic | UYU/kWh | Same, before IRPF. |
+| `irpf_rate` | Diagnostic | % | IRPF withheld by UTE. |
+
+See [Selling energy to UTE](../../README.md#selling-energy-to-ute) for how they are calculated.
+
 `next_change` takes whichever is **earliest** — the next time-of-use block
 boundary where the period actually changes *or* a future pricing/schedule update
 encoded in `prices.py`.  Boundaries where the same period continues (e.g.

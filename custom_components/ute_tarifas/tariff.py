@@ -93,6 +93,7 @@ class TariffSnapshot:
     ``iva_rate`` is the fractional IVA rate applied (e.g. ``0.22`` for 22%).
     ``active_price_range`` is the full :class:`PriceRange` currently in effect,
     exposing every tariff tier (Simple/Double/Triple) as diagnostic sensors.
+    ``tariff_export_rate`` is what microgeneration earns per exported kWh, before IRPF.
     """
 
     current_period: TariffPeriod
@@ -102,6 +103,7 @@ class TariffSnapshot:
     next_change_at: datetime
     next_period: TariffPeriod
     active_price_range: PriceRange
+    tariff_export_rate: float
 
 
 def _parse_time(value: str) -> time:
@@ -352,6 +354,13 @@ class TariffCalculator:
             return price.triple_punta
         return price.triple_llano
 
+    def _export_price_for_period(self, period: TariffPeriod, price: PriceRange) -> float:
+        """Return the energy charge paid for exports (decree 173/010 arts. 4 and 5)."""
+        if self._contract_type == ContractType.SIMPLE and self._monthly_kwh <= 100:
+            # Art. 5: the 0-100 kWh tier is replaced by the next one up.
+            return price.simple_mid
+        return self._price_for_period(period, price)
+
     def _next_schedule_change(self, now: datetime) -> tuple[datetime, TariffPeriod]:
         if self._contract_type == ContractType.SIMPLE:
             tomorrow = now.replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(days=1)
@@ -411,6 +420,7 @@ class TariffCalculator:
         period = self._period_for_datetime(now)
         active_price = _active_price_range(now.date(), self._price_ranges)
         cost_excl_iva = self._price_for_period(period, active_price)
+        export_rate = self._export_price_for_period(period, active_price)
         cost_incl_iva = cost_excl_iva * (1 + self._iva_rate)
 
         schedule_change_at, schedule_next_period = self._next_schedule_change(now)
@@ -426,6 +436,7 @@ class TariffCalculator:
                 next_change_at=next_tariff_data_change,
                 next_period=next_period,
                 active_price_range=active_price,
+                tariff_export_rate=export_rate,
             )
 
         return TariffSnapshot(
@@ -436,4 +447,5 @@ class TariffCalculator:
             next_change_at=schedule_change_at,
             next_period=schedule_next_period,
             active_price_range=active_price,
+            tariff_export_rate=export_rate,
         )

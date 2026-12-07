@@ -14,6 +14,7 @@ from homeassistant.components.sensor import (
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import PERCENTAGE, UnitOfEnergy
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.entity_registry import EntityCategory
@@ -21,6 +22,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import DOMAIN
 from .coordinator import CoordinatorPayload, UteTarifasCoordinator
+from .export import ExportSnapshot
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -146,6 +148,44 @@ SENSOR_TYPES: list[UteTarifasSensorDescription] = [
 ]
 
 
+@dataclass(frozen=True, kw_only=True)
+class UteTarifasExportSensorDescription(SensorEntityDescription):
+    """Sensor description for energy export sensors."""
+
+    value_fn: Callable[[ExportSnapshot], float | None]
+
+
+EXPORT_SENSOR_TYPES: list[UteTarifasExportSensorDescription] = [
+    UteTarifasExportSensorDescription(
+        key="export_price",
+        translation_key="export_price",
+        native_unit_of_measurement=f"UYU/{UnitOfEnergy.KILO_WATT_HOUR}",
+        state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=3,
+        value_fn=lambda export: export.net_price,
+    ),
+    UteTarifasExportSensorDescription(
+        key="export_price_gross",
+        translation_key="export_price_gross",
+        native_unit_of_measurement=f"UYU/{UnitOfEnergy.KILO_WATT_HOUR}",
+        state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=3,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda export: export.gross_price,
+    ),
+    UteTarifasExportSensorDescription(
+        key="irpf_rate",
+        translation_key="irpf_rate",
+        native_unit_of_measurement=PERCENTAGE,
+        state_class=SensorStateClass.MEASUREMENT,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda export: (
+            None if export.irpf_rate is None else round(export.irpf_rate * 100, 1)
+        ),
+    ),
+]
+
+
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: ConfigEntry,
@@ -157,26 +197,35 @@ async def async_setup_entry(
         UteTarifasSensor(coordinator, entry, description) for description in SENSOR_TYPES
     )
 
+    if coordinator.exports_energy:
+        async_add_entities(
+            UteTarifasExportSensor(coordinator, entry, description)
+            for description in EXPORT_SENSOR_TYPES
+        )
+        return
 
-class UteTarifasSensor(CoordinatorEntity[UteTarifasCoordinator], SensorEntity):
-    """A coordinator-backed UTE tariff sensor.
+    # Generation is off: drop export sensors left over from an earlier setting.
+    registry = er.async_get(hass)
+    for description in EXPORT_SENSOR_TYPES:
+        entity_id = registry.async_get_entity_id(
+            "sensor", DOMAIN, f"{entry.entry_id}_{description.key}"
+        )
+        if entity_id is not None:
+            registry.async_remove(entity_id)
 
-    All sensors belong to a single "UTE Tarifas" device so they are
-    grouped together in the Home Assistant UI rather than appearing as
-    orphaned entities.  There are 5 main sensors (current cost, current
-    period, next change, next period, contract type) and 10 diagnostic
-    sensors (cost excl. IVA, IVA rate, and one per price tier).
-    """
+
+class UteTarifasEntity(CoordinatorEntity[UteTarifasCoordinator], SensorEntity):
+    """Base for the sensors grouped under the UTE Tarifas device."""
 
     _attr_has_entity_name = True
-    entity_description: UteTarifasSensorDescription
 
     def __init__(
         self,
         coordinator: UteTarifasCoordinator,
         entry: ConfigEntry,
-        description: UteTarifasSensorDescription,
+        description: SensorEntityDescription,
     ) -> None:
+        """Attach the sensor to the device."""
         super().__init__(coordinator)
         self.entity_description = description
         self._attr_unique_id = f"{entry.entry_id}_{description.key}"
@@ -187,8 +236,52 @@ class UteTarifasSensor(CoordinatorEntity[UteTarifasCoordinator], SensorEntity):
             model="Residential Tariff",
         )
 
+
+class UteTarifasSensor(UteTarifasEntity):
+    """A coordinator-backed UTE tariff sensor.
+
+    All sensors belong to a single "UTE Tarifas" device so they are
+    grouped together in the Home Assistant UI rather than appearing as
+    orphaned entities.  There are 5 main sensors (current cost, current
+    period, next change, next period, contract type) and 10 diagnostic
+    sensors (cost excl. IVA, IVA rate, and one per price tier).
+    """
+
+    entity_description: UteTarifasSensorDescription
+
     @property
     def native_value(self) -> object:
         """Return the current sensor value."""
         payload: CoordinatorPayload = self.coordinator.data
         return self.entity_description.value_fn(payload)
+
+
+class UteTarifasExportSensor(UteTarifasEntity):
+    """A sensor about energy exported to the grid.
+
+    Only created when a generation contract is configured.  Unavailable while
+    its value cannot be determined, so exports are never valued at zero by mistake.
+    """
+
+    entity_description: UteTarifasExportSensorDescription
+
+    def __init__(
+        self,
+        coordinator: UteTarifasCoordinator,
+        entry: ConfigEntry,
+        description: UteTarifasExportSensorDescription,
+    ) -> None:
+        """Request the same entity ID whatever language Home Assistant uses."""
+        super().__init__(coordinator, entry, description)
+        self.entity_id = f"sensor.{DOMAIN}_{description.key}"
+
+    @property
+    def native_value(self) -> float | None:
+        """Return the current sensor value."""
+        export = self.coordinator.data.export
+        return None if export is None else self.entity_description.value_fn(export)
+
+    @property
+    def available(self) -> bool:
+        """Return whether the value is known."""
+        return super().available and self.native_value is not None

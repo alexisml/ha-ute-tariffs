@@ -7,18 +7,70 @@ from typing import Any
 import voluptuous as vol
 from homeassistant import config_entries
 from homeassistant.data_entry_flow import FlowResult
+from homeassistant.helpers.selector import (
+    EntitySelector,
+    EntitySelectorConfig,
+    SelectSelector,
+    SelectSelectorConfig,
+)
 
 from .const import (
     CONF_CONTRACT_TYPE,
+    CONF_GENERATION_TYPE,
     CONF_MONTHLY_KWH_ENTITY,
     CONF_PUNTA_SCHEDULE,
+    CONF_SPOT_PRICE_ENTITY,
     CONF_USE_NATIONAL_HOLIDAYS,
     DEFAULT_PUNTA_SCHEDULE,
     DEFAULT_USE_NATIONAL_HOLIDAYS,
     DOMAIN,
     PUNTA_SCHEDULE_OPTIONS,
     ContractType,
+    ExportPricing,
+    GenerationType,
 )
+from .prices import UTE_GENERATION_PLANS
+
+SETTINGS_SCHEMA = vol.Schema(
+    {
+        vol.Required(CONF_CONTRACT_TYPE, default=ContractType.SIMPLE.value): vol.In(
+            [ct.value for ct in ContractType]
+        ),
+        vol.Optional(CONF_PUNTA_SCHEDULE, default=DEFAULT_PUNTA_SCHEDULE): vol.In(
+            PUNTA_SCHEDULE_OPTIONS
+        ),
+        vol.Optional(CONF_USE_NATIONAL_HOLIDAYS, default=DEFAULT_USE_NATIONAL_HOLIDAYS): bool,
+        vol.Optional(CONF_MONTHLY_KWH_ENTITY, default=""): str,
+        vol.Required(CONF_GENERATION_TYPE, default=GenerationType.NONE.value): SelectSelector(
+            SelectSelectorConfig(
+                options=[gt.value for gt in GenerationType],
+                translation_key=CONF_GENERATION_TYPE,
+            )
+        ),
+        vol.Optional(CONF_SPOT_PRICE_ENTITY): EntitySelector(
+            EntitySelectorConfig(domain=["sensor", "input_number"])
+        ),
+    }
+)
+
+
+def _settings(user_input: dict[str, Any]) -> dict[str, Any]:
+    """Return the settings to store for a submitted form."""
+    return {
+        **user_input,
+        CONF_MONTHLY_KWH_ENTITY: user_input[CONF_MONTHLY_KWH_ENTITY].strip(),
+        # Stored even when blank, so options can clear a value set during setup.
+        CONF_SPOT_PRICE_ENTITY: user_input.get(CONF_SPOT_PRICE_ENTITY, ""),
+    }
+
+
+def _errors(user_input: dict[str, Any]) -> dict[str, str]:
+    """Return the form errors for a submitted form."""
+    plans = UTE_GENERATION_PLANS.get(GenerationType(user_input[CONF_GENERATION_TYPE]), [])
+    needs_spot_price = any(plan.pricing == ExportPricing.SPOT for plan in plans)
+    if needs_spot_price and not user_input.get(CONF_SPOT_PRICE_ENTITY):
+        return {CONF_SPOT_PRICE_ENTITY: "spot_price_entity_required"}
+    return {}
 
 
 class UteTarifasConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
@@ -37,38 +89,16 @@ class UteTarifasConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         await self.async_set_unique_id(DOMAIN)
         self._abort_if_unique_id_configured()
 
+        errors: dict[str, str] = {}
         if user_input is not None:
-            return self.async_create_entry(
-                title="UTE Tarifas",
-                data={
-                    CONF_CONTRACT_TYPE: user_input[CONF_CONTRACT_TYPE],
-                    CONF_PUNTA_SCHEDULE: user_input.get(
-                        CONF_PUNTA_SCHEDULE, DEFAULT_PUNTA_SCHEDULE
-                    ),
-                    CONF_USE_NATIONAL_HOLIDAYS: user_input[CONF_USE_NATIONAL_HOLIDAYS],
-                    CONF_MONTHLY_KWH_ENTITY: (
-                        user_input.get(CONF_MONTHLY_KWH_ENTITY, "").strip()
-                    ),
-                },
-            )
+            errors = _errors(user_input)
+            if not errors:
+                return self.async_create_entry(title="UTE Tarifas", data=_settings(user_input))
 
         return self.async_show_form(
             step_id="user",
-            data_schema=vol.Schema(
-                {
-                    vol.Required(CONF_CONTRACT_TYPE, default=ContractType.SIMPLE): vol.In(
-                        [ct.value for ct in ContractType]
-                    ),
-                    vol.Optional(
-                        CONF_PUNTA_SCHEDULE, default=DEFAULT_PUNTA_SCHEDULE
-                    ): vol.In(PUNTA_SCHEDULE_OPTIONS),
-                    vol.Optional(
-                        CONF_USE_NATIONAL_HOLIDAYS,
-                        default=DEFAULT_USE_NATIONAL_HOLIDAYS,
-                    ): bool,
-                    vol.Optional(CONF_MONTHLY_KWH_ENTITY, default=""): str,
-                }
-            ),
+            data_schema=self.add_suggested_values_to_schema(SETTINGS_SCHEMA, user_input),
+            errors=errors,
         )
 
     @staticmethod
@@ -76,57 +106,27 @@ class UteTarifasConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         config_entry: config_entries.ConfigEntry,
     ) -> UteTarifasOptionsFlow:
         """Return the options flow handler."""
-        return UteTarifasOptionsFlow(config_entry)
+        return UteTarifasOptionsFlow()
 
 
 class UteTarifasOptionsFlow(config_entries.OptionsFlow):
-    """Allow the user to update the punta window and holiday settings after initial setup."""
-
-    def __init__(self, config_entry: config_entries.ConfigEntry) -> None:
-        self.config_entry = config_entry
+    """Allow the user to change any setting after the initial setup."""
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
     ) -> FlowResult:
-        """Show and process the punta-schedule and holiday-settings form."""
-        data = self.config_entry.data
-        options = self.config_entry.options
-
+        """Show and process the settings form."""
+        errors: dict[str, str] = {}
         if user_input is not None:
-            return self.async_create_entry(
-                title="",
-                data={
-                    CONF_PUNTA_SCHEDULE: user_input.get(
-                        CONF_PUNTA_SCHEDULE, DEFAULT_PUNTA_SCHEDULE
-                    ),
-                    CONF_MONTHLY_KWH_ENTITY: (
-                        user_input.get(CONF_MONTHLY_KWH_ENTITY, "").strip()
-                    ),
-                    CONF_USE_NATIONAL_HOLIDAYS: user_input[CONF_USE_NATIONAL_HOLIDAYS],
-                },
-            )
+            errors = _errors(user_input)
+            if not errors:
+                return self.async_create_entry(title="", data=_settings(user_input))
 
-        def _default(key: str, fallback: object = "") -> object:
-            return options.get(key, data.get(key, fallback))
-
-        schema = {
-            vol.Optional(
-                CONF_PUNTA_SCHEDULE,
-                default=_default(CONF_PUNTA_SCHEDULE, DEFAULT_PUNTA_SCHEDULE),
-            ): vol.In(PUNTA_SCHEDULE_OPTIONS),
-            vol.Optional(
-                CONF_MONTHLY_KWH_ENTITY,
-                default=_default(CONF_MONTHLY_KWH_ENTITY) or "",
-            ): str,
-            vol.Optional(
-                CONF_USE_NATIONAL_HOLIDAYS,
-                default=options.get(
-                    CONF_USE_NATIONAL_HOLIDAYS,
-                    data.get(CONF_USE_NATIONAL_HOLIDAYS, DEFAULT_USE_NATIONAL_HOLIDAYS),
-                ),
-            ): bool,
-        }
+        current = {**self.config_entry.data, **self.config_entry.options}
+        if user_input is not None:
+            current = user_input
         return self.async_show_form(
             step_id="init",
-            data_schema=vol.Schema(schema),
+            data_schema=self.add_suggested_values_to_schema(SETTINGS_SCHEMA, current),
+            errors=errors,
         )

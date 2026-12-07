@@ -45,6 +45,14 @@ section that fits your needs.
    | `sensor.ute_tarifas_price_triple_llano` | Triple — llano rate excl. IVA |
    | `sensor.ute_tarifas_price_triple_punta` | Triple — punta rate excl. IVA |
 
+   **Export sensors** (only when a [generation type](../../README.md#selling-energy-to-ute) is configured):
+
+   | Sensor | What it shows |
+   |--------|---------------|
+   | `sensor.ute_tarifas_export_price` | What you earn per exported kWh, after IRPF |
+   | `sensor.ute_tarifas_export_price_gross` | Same, before IRPF (diagnostic) |
+   | `sensor.ute_tarifas_irpf_rate` | IRPF withheld by UTE (diagnostic) |
+
 4. Build automations that react to tariff changes — see
    **[Automation examples →](02-installation-and-setup.md#automation-examples)**
 
