@@ -39,7 +39,8 @@ requiring any reconfiguration.
 
 Sources
 -------
-* https://www.ute.com.uy/Tarifas
+* UTE tariff document (2026 rates):
+  https://www.ute.com.uy/sites/default/files/docs/Pliego%20Tarifario%20Enero%202026.pdf
 * Decree 339/025 (2026 rates): https://www.impo.com.uy/bases/decretos/339-2025
 * Decree 173/010 (microgeneration): https://www.impo.com.uy/bases/decretos/173-2010
 * Decree 147/023 (generation paid at spot): https://www.impo.com.uy/bases/decretos/147-2023
@@ -59,7 +60,7 @@ from .models import GenerationPlan, PriceRange, RateRange, ScheduleRange
 # Keep past entries so that historical date queries remain meaningful.
 #
 # All prices are in UYU/kWh **excluding IVA** (22 %).
-# Source: https://www.ute.com.uy/Tarifas
+# Sources: see the module docstring.
 #
 # Simple contract has three consumption tiers (monthly kWh thresholds):
 #   simple_low  — first 100 kWh/month
@@ -67,10 +68,9 @@ from .models import GenerationPlan, PriceRange, RateRange, ScheduleRange
 #   simple_high — 601+ kWh/month
 
 UTE_PRICE_RANGES: list[PriceRange] = [
-    # Valid from 2026-01-01 — update end date when a new entry is added
     PriceRange(
         start=date(2026, 1, 1),
-        end=date(2099, 12, 31),
+        end=date(2026, 12, 31),
         simple_low=6.744,
         simple_mid=8.452,
         simple_high=10.539,
@@ -79,6 +79,21 @@ UTE_PRICE_RANGES: list[PriceRange] = [
         triple_valle=2.443,
         triple_llano=5.172,
         triple_punta=12.034,
+    ),
+    # ESTIMATE, DO NOT RELEASE: 2026 prices plus the increases UTE proposed on
+    # 2026-12-21, as reported by the press.  Replace with the official 2027 prices.
+    # Update the end date when a new entry is added.
+    PriceRange(
+        start=date(2027, 1, 1),
+        end=date(2099, 12, 31),
+        simple_low=7.027,  # +4.2%
+        simple_mid=8.807,  # +4.2%
+        simple_high=10.982,  # +4.2%
+        double_llano=5.000,  # +4.8%
+        double_punta=12.612,  # +4.8%
+        triple_valle=2.651,  # +8.5%
+        triple_llano=5.410,  # +4.6% (Triple average; not reported per period)
+        triple_punta=12.588,  # +4.6% (Triple average; not reported per period)
     ),
 ]
 
