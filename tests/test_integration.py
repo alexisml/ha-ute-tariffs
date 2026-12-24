@@ -16,6 +16,7 @@ from pytest_homeassistant_custom_component.common import (
 )
 
 from custom_components.ute_tarifas.const import DOMAIN
+from custom_components.ute_tarifas.prices import UTE_PRICE_RANGES
 
 pytestmark = pytest.mark.usefixtures("enable_custom_integrations")
 
@@ -208,9 +209,10 @@ async def test_invalid_consumption_at_startup_uses_the_first_tier(hass: HomeAssi
 
 
 async def test_simple_has_no_next_change_without_a_known_price_change(
-    hass: HomeAssistant,
+    hass: HomeAssistant, freezer: Any
 ) -> None:
     """Simple does not announce a change at midnight when nothing will change."""
+    freezer.move_to(f"{UTE_PRICE_RANGES[-1].start}T15:00:00+00:00")
     await _setup(hass, contract_type="simple")
     assert _state(hass, "next_cost_change") == "unknown"
     assert _state(hass, "next_period") == "simple"
