@@ -64,8 +64,12 @@ Before opening a request, check the [development guide](docs/documentation/04-de
 ### Install dependencies
 
 ```bash
-pip install -e .[dev]
+pip install -e ".[dev]"
+pip install -e ".[dev]" -c "$(python -c 'import homeassistant; print(homeassistant.__path__[0])')/package_constraints.txt"
 ```
+
+The second command applies Home Assistant's own version pins. Without it, pip can pick
+versions that break its test plugin.
 
 ### Run tests
 

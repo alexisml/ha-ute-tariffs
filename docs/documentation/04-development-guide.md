@@ -6,6 +6,8 @@ Needs Python 3.14, as required by current Home Assistant.
 
 ```bash
 pip install -e ".[dev]"
+# Again with Home Assistant's own version pins, or its test plugin can break.
+pip install -e ".[dev]" -c "$(python -c 'import homeassistant; print(homeassistant.__path__[0])')/package_constraints.txt"
 ruff check .
 pyright
 codespell
