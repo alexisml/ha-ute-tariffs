@@ -39,6 +39,8 @@ requiring any reconfiguration.
 
 Sources
 -------
+* Decree of December 2026 (2027 rates):
+  https://medios.presidencia.gub.uy/legal/2026/decretos/12/miem_268.pdf
 * UTE tariff document (2026 rates):
   https://www.ute.com.uy/sites/default/files/docs/Pliego%20Tarifario%20Enero%202026.pdf
 * Decree 339/025 (2026 rates): https://www.impo.com.uy/bases/decretos/339-2025
@@ -80,20 +82,18 @@ UTE_PRICE_RANGES: list[PriceRange] = [
         triple_llano=5.172,
         triple_punta=12.034,
     ),
-    # ESTIMATE, DO NOT RELEASE: 2026 prices plus the increases UTE proposed on
-    # 2026-12-21, as reported by the press.  Replace with the official 2027 prices.
     # Update the end date when a new entry is added.
     PriceRange(
         start=date(2027, 1, 1),
         end=date(2099, 12, 31),
-        simple_low=7.027,  # +4.2%
-        simple_mid=8.807,  # +4.2%
-        simple_high=10.982,  # +4.2%
-        double_llano=5.000,  # +4.8%
-        double_punta=12.612,  # +4.8%
-        triple_valle=2.651,  # +8.5%
-        triple_llano=5.410,  # +4.6% (Triple average; not reported per period)
-        triple_punta=12.588,  # +4.6% (Triple average; not reported per period)
+        simple_low=7.016,
+        simple_mid=8.793,
+        simple_high=10.965,
+        double_llano=5.009,
+        double_punta=12.611,
+        triple_valle=2.650,
+        triple_llano=5.354,
+        triple_punta=12.611,
     ),
 ]
 

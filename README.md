@@ -116,7 +116,7 @@ the grid in **Settings › Dashboards › Energy**.
 
 UTE documents the purchase, withholds tax from individuals, and pays as a
 discount on the next bill ([purchase contract][contract], clause V). Import
-rates come from [decree 339/025][d339].
+rates come from the [December 2026 decree][d2027].
 
 **Assumptions to check against your bill:**
 
@@ -130,7 +130,7 @@ tariffs), and UTE's yearly export limits.
 
 [d173]: https://www.impo.com.uy/bases/decretos/173-2010
 [d147]: https://www.impo.com.uy/bases/decretos/147-2023
-[d339]: https://www.impo.com.uy/bases/decretos/339-2025
+[d2027]: https://medios.presidencia.gub.uy/legal/2026/decretos/12/miem_268.pdf
 [contract]: https://portal.ute.com.uy/sites/default/files/files-cuerpo-paginas/Contrato%20de%20Compra%20de%20Energ%C3%ADa%20El%C3%A9ctrica%20a%20Microgeneradores.pdf
 [guide]: https://www.gub.uy/ministerio-industria-energia-mineria/sites/ministerio-industria-energia-mineria/files/documentos/publicaciones/Guia%20para%20microgeneracion%20en%20Uruguay%20-%20enero%202013.pdf
 
