@@ -16,7 +16,7 @@ CONF_SPOT_PRICE_ENTITY = "spot_price_entity"
 DEFAULT_USE_NATIONAL_HOLIDAYS = True
 
 # Punta window options (format: "start-end", always 4-hour blocks).
-# Source: https://www.ute.com.uy/Tarifas — canonical is 18:00–22:00.
+# Source: the UTE tariff document linked in prices.py — canonical is 18:00–22:00.
 PUNTA_SCHEDULE_OPTIONS = ["17-21", "18-22", "19-23"]
 DEFAULT_PUNTA_SCHEDULE = "18-22"
 
